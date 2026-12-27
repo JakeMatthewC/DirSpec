@@ -38,13 +38,3 @@ def reconstrust_directional_spectrum(alpha1, alpha2, r1, r2, directions_deg,
     if not np.all(np.isfinite(D)):
         return None
     return D
-
-
-def met_to_math_dir(angle_deg):
-    """Meteorological bearing (degrees) -> mathematical angle (radians).
-
-    NOT used when reconstructing D: that is built on the meteorological grid
-    directly. Applying this to alpha without also transforming the theta grid
-    mirrors the spectrum about 135/315.
-    """
-    return np.deg2rad((270 - angle_deg) % 360)
