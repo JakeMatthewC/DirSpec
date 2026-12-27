@@ -1,0 +1,7 @@
+dash
+numpy
+pandas
+plotly
+psycopg2-binary
+SQLAlchemy
+pytest
