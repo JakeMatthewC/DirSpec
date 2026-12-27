@@ -43,6 +43,7 @@ def get_buoy_deployments(buoy_id):
     with engine.connect() as conn:
         df = pd.read_sql(text("""
             SELECT
+                id,
                 deployment_id,
                 start_time,
                 end_time,
@@ -54,8 +55,11 @@ def get_buoy_deployments(buoy_id):
         """), conn, params={"buoy_id": buoy_id})
         return df
 
+# The lookups below take buoy_deployments.id, not deployment_id: CDIP numbers
+# deployments per station, so deployment_id alone can match several stations.
+
 # get all timesteps for deployment
-def get_deployment_timesteps(deployment_id):
+def get_deployment_timesteps(deployment_pk):
     with engine.connect() as conn:
         df = pd.read_sql(text("""
             SELECT DISTINCT DATE(ts.timestamp) AS date
@@ -69,13 +73,13 @@ def get_deployment_timesteps(deployment_id):
                 )
             JOIN dirspec.spectra_parameters sp
                 ON sp.time_step_id = ts.id
-            WHERE bd.deployment_id = :deployment_id
+            WHERE bd.id = :deployment_pk
             ORDER BY date
-        """), conn, params={"deployment_id": deployment_id})
+        """), conn, params={"deployment_pk": deployment_pk})
         return df
 
 # get timesteps for deployment and a given date
-def get_timesteps_for_date(deployment_id, selected_date):
+def get_timesteps_for_date(deployment_pk, selected_date):
     with engine.connect() as conn:
         df = pd.read_sql(
             text("""
@@ -95,25 +99,26 @@ def get_timesteps_for_date(deployment_id, selected_date):
                     )
                 JOIN dirspec.spectra_parameters sp
                     ON sp.time_step_id = ts.id
-                WHERE bd.deployment_id = :deployment_id
+                WHERE bd.id = :deployment_pk
                   AND ts.timestamp >= CAST(:selected_date AS date)
                   AND ts.timestamp < CAST(:selected_date AS date) + INTERVAL '1 day'
                 ORDER BY ts.timestamp
             """),
             conn,
             params={
-                "deployment_id": deployment_id,
+                "deployment_pk": deployment_pk,
                 "selected_date": selected_date
             }
         )
         return df
 
 # get buoy deployment information for selected deployment
-def get_deployment_info(deployment_id):
+def get_deployment_info(deployment_pk):
     with engine.connect() as conn:
         df = pd.read_sql(text("""
             SELECT
                 bd.buoy_id, 
+                bd.deployment_id, 
                 bd.start_time, 
                 bd.end_time, 
                 bd.lat, 
@@ -127,8 +132,8 @@ def get_deployment_info(deployment_id):
             FROM dirspec.buoy_deployments bd
             JOIN dirspec.buoys b 
                 ON bd.buoy_id = b.id
-            WHERE bd.deployment_id = :deployment_id
-        """), conn, params={"deployment_id": deployment_id})
+            WHERE bd.id = :deployment_pk
+        """), conn, params={"deployment_pk": deployment_pk})
         return df
 
 def get_spectrum_for_timestep(timestep_id):
