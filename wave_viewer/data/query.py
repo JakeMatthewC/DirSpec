@@ -2,7 +2,8 @@ from sqlalchemy import create_engine, text
 import pandas as pd
 
 CONN_STR = "postgresql+psycopg2://Jacob:@localhost:5432/postgres"
-engine = create_engine(CONN_STR)
+# UTC sessions, so DATE(timestamp) and the time labels agree on the day
+engine = create_engine(CONN_STR, connect_args={"options": "-c timezone=UTC"})
 
 def get_station_id(buoy_id):
     with engine.connect() as conn:
