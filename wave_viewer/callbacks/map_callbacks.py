@@ -43,12 +43,12 @@ def register_map_callbacks(app):
                     if pd.notna(row.end_time)
                     else f"{row.start_time:%Y-%m-%d} to Present"
                 ),
-                "value": row.deployment_id
+                "value": int(row["id"])
             }
             for _, row in df.iterrows()
         ]
 
-        latest_deployment = df.iloc[0]['deployment_id']
+        latest_deployment = int(df.iloc[0]['id'])
 
         return options, latest_deployment
 
@@ -102,7 +102,7 @@ def register_map_callbacks(app):
         patched_fig["data"][1]["customdata"] = [[
             selected_buoy,          # 0
             row["station_id"],      # 1
-            selected_deployment,    # 2
+            row["deployment_id"],   # 2
             row["name"],            # 3
             lat,                    # 4
             lon,                    # 5

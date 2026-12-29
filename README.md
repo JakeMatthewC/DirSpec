@@ -1,22 +1,26 @@
 # **DirSpec**
-## NDBC 2D-spectral density data viewer using first two harmonics of truncated Fourier series.
+## NDBC 2D-spectral density data viewer, built from the first two directional Fourier harmonics.
 
 ## Features
 1. **Interactive selection** of buoy, timestamp, and frequency band
 2. **Frequency Spectrum Plot** allows interactive selection of frequency bands
 3. **Polar plot** of directional wave energy distribution
 
-## Data Pipeline
-1. Ingests NOAA buoy data from the NDBC api (energy density, r₁, r₂, α₁, α₂, general buoy data)
-2. Cleans and organizes data
-3. Computes mo, Hm0, m_1, and Te - stores to buoy in database for future use
-4. Computes Fourier-based direction distributions for each frequency bin
-5. Stores outputs in a relation database schema:
-   - spectra_parameters: per frequency wave characteristics (Ef, α₁, α₂, r₁, r₂)
-   - spectra_directional: directional spreading distributions
-  
+## Running it
+Needs the Postgres database filled by [fetch_buoy_data](https://github.com/JakeMatthewC/fetch_buoy_data).
+
+```
+pip install -r requirements.txt
+cd wave_viewer
+python dirspec.py
+```
+
+The polar plot is rebuilt from the stored `r₁, r₂, α₁, α₂` with the Maximum Entropy Method each time a frequency is selected.
+
 ## Future Goals
 - Increase the number of available buoys
 - Enhance UI/UX of the dashboard to give user more freedom in analysis
 - Train a ML model to generate idealized directional distributions for comparison to Fourier-based plots
 - Deploy dashboard online
+
+The plan for the whole project is in the [roadmap](https://github.com/JakeMatthewC/fetch_buoy_data/blob/main/ROADMAP.md).
