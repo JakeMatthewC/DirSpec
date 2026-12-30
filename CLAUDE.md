@@ -22,6 +22,8 @@ cd wave_viewer && python dirspec.py   # needs the database
 - `utils/directional.py` is a copy of `fetch_buoy_data/processes/directional.py`. Never
   edit it here. Change the original, copy it across, then run that repo's
   `scripts/check_viewer_parity.py`.
+  CI fails if the copies differ. Use the same branch name in both repos so the two
+  branches are compared with each other.
 - Directions are compass bearings waves come FROM. Do not convert them to math angles.
 - Pass `buoy_deployments.id` between callbacks, not `deployment_id`, which several
   stations can share.
