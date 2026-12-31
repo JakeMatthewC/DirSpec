@@ -15,127 +15,56 @@ def get_station_id(buoy_id):
         """), conn, params={"buoy_id": buoy_id})
         return df.iloc[0]["station_id"]
 
-# get buoy data for map plot
-def get_buoy_locations():
+# first and last time covered by any deployment, for the date picker
+def get_data_range():
     with engine.connect() as conn:
-        df = pd.read_sql("""
-            SELECT DISTINCT ON (buoy_id)
-                bd.buoy_id, 
-                bd.deployment_id, 
-                bd.start_time, 
-                bd.end_time, 
-                bd.lat, 
-                bd.lon, 
-                bd.deployment_type, 
-                bd.notes, 
-                bd.depth, 
-                b.station_id, 
-                b.name, 
-                b.project
-            FROM dirspec.buoy_deployments bd
-            JOIN dirspec.buoys b 
-                ON bd.buoy_id = b.id
-            ORDER BY bd.buoy_id, bd.start_time DESC;
-        """, conn)
-        return df
-
-# get buoy deployments for selected buoy
-def get_buoy_deployments(buoy_id):
-    with engine.connect() as conn:
-        df = pd.read_sql(text("""
-            SELECT
-                id,
-                deployment_id,
-                start_time,
-                end_time,
-                lat,
-                lon
+        row = pd.read_sql("""
+            SELECT MIN(start_time) AS first, MAX(end_time) AS last
             FROM dirspec.buoy_deployments
-            WHERE buoy_id = :buoy_id
-            ORDER BY start_time DESC
-        """), conn, params={"buoy_id": buoy_id})
-        return df
+        """, conn).iloc[0]
+        return pd.to_datetime(row["first"], utc=True), pd.to_datetime(row["last"], utc=True)
 
-# The lookups below take buoy_deployments.id, not deployment_id: CDIP numbers
-# deployments per station, so deployment_id alone can match several stations.
+def get_records_between(start, end):
+    """Every record with a spectrum from start to end, all buoys, both ends included.
 
-# get all timesteps for deployment
-def get_deployment_timesteps(deployment_pk):
-    with engine.connect() as conn:
-        df = pd.read_sql(text("""
-            SELECT DISTINCT DATE(ts.timestamp) AS date
-            FROM dirspec.time_steps ts
-            JOIN dirspec.buoy_deployments bd
-                ON ts.buoy_id = bd.buoy_id
-                AND ts.timestamp >= bd.start_time
-                AND (
-                    bd.end_time IS NULL
-                    OR ts.timestamp <= bd.end_time
-                )
-            JOIN dirspec.spectra_parameters sp
-                ON sp.time_step_id = ts.id
-            WHERE bd.id = :deployment_pk
-            ORDER BY date
-        """), conn, params={"deployment_pk": deployment_pk})
-        return df
-
-# get timesteps for deployment and a given date
-def get_timesteps_for_date(deployment_pk, selected_date):
-    with engine.connect() as conn:
-        df = pd.read_sql(
-            text("""
-                SELECT DISTINCT
-                    ts.id,
-                    ts.timestamp,
-                    ts.is_storm,
-                    ts.storm_name,
-                    ts.storm_type
-                FROM dirspec.time_steps ts
-                JOIN dirspec.buoy_deployments bd
-                    ON ts.buoy_id = bd.buoy_id
-                    AND ts.timestamp >= bd.start_time
-                    AND (
-                        bd.end_time IS NULL
-                        OR ts.timestamp <= bd.end_time
-                    )
-                JOIN dirspec.spectra_parameters sp
-                    ON sp.time_step_id = ts.id
-                WHERE bd.id = :deployment_pk
-                  AND ts.timestamp >= CAST(:selected_date AS date)
-                  AND ts.timestamp < CAST(:selected_date AS date) + INTERVAL '1 day'
-                ORDER BY ts.timestamp
-            """),
-            conn,
-            params={
-                "deployment_pk": deployment_pk,
-                "selected_date": selected_date
-            }
-        )
-        return df
-
-# get buoy deployment information for selected deployment
-def get_deployment_info(deployment_pk):
+    Each comes with the position of the deployment the buoy was on when it was
+    recorded. A timestep does not store its deployment, so the two are matched by
+    buoy and time. deployment_id is for display only: CDIP numbers deployments per
+    station, so it can match several.
+    """
     with engine.connect() as conn:
         df = pd.read_sql(text("""
             SELECT
-                bd.buoy_id, 
-                bd.deployment_id, 
-                bd.start_time, 
-                bd.end_time, 
-                bd.lat, 
-                bd.lon, 
-                bd.deployment_type, 
-                bd.notes, 
-                bd.depth, 
-                b.station_id, 
-                b.name, 
-                b.project
-            FROM dirspec.buoy_deployments bd
-            JOIN dirspec.buoys b 
-                ON bd.buoy_id = b.id
-            WHERE bd.id = :deployment_pk
-        """), conn, params={"deployment_pk": deployment_pk})
-        return df
+                ts.id AS timestep_id,
+                ts.buoy_id,
+                ts.timestamp,
+                ts.is_storm,
+                ts.storm_name,
+                b.station_id,
+                b.name,
+                b.project,
+                bd.deployment_id,
+                bd.start_time,
+                bd.end_time,
+                bd.lat,
+                bd.lon,
+                bd.depth
+            FROM dirspec.buoys b
+            JOIN dirspec.time_steps ts
+                ON ts.buoy_id = b.id
+            JOIN dirspec.buoy_deployments bd
+                ON bd.buoy_id = ts.buoy_id
+                AND ts.timestamp BETWEEN bd.start_time AND bd.end_time
+            WHERE ts.timestamp BETWEEN :start AND :end
+              AND EXISTS (
+                  SELECT 1 FROM dirspec.spectra_parameters sp
+                  WHERE sp.time_step_id = ts.id
+              )
+        """), conn, params={"start": str(start), "end": str(end)})
+
+    for col in ("timestamp", "start_time", "end_time"):
+        df[col] = pd.to_datetime(df[col], utc=True)
+    return df
 
 def get_spectrum_for_timestep(timestep_id):
     with engine.connect() as conn:
@@ -157,6 +86,8 @@ def get_param_for_timestep(timestep_id):
     with engine.connect() as conn:
         df_ts_param = pd.read_sql(text("""
             SELECT 
+                timestamp,
+                storm_name,
                 wdir, 
                 wspd, 
                 gst, 

@@ -1,4 +1,4 @@
-from dash import Input, Output
+from dash import Input, Output, State
 import pandas as pd
 
 # queries
@@ -18,16 +18,24 @@ from components.empty_figs import empty_fig, empty_fig_spec
 
 def register_plot_callbacks(app):
 
-    # callback for updating the spectrum plot when a buoy deployment is selected
+    # callback for updating the spectrum plot when the buoy or its record changes
     @app.callback(
     Output("spectrum-plot", "figure"),
     Output("station-info", "children"),
     Input("stored-timestep", "data"),
-    Input("stored-buoy", "data"),
     Input("stored-freq", "data"),
+    State("stored-buoy", "data"),
     prevent_initial_call=True
     )   
-    def update_spectrum_plot(timestep_id, selected_buoy, selected_freq):
+    def update_spectrum_plot(timestep_id, selected_freq, selected_buoy):
+
+        if selected_buoy is None:
+            return empty_fig, "Click a buoy to view details."
+
+        # the buoy stays selected when the time changes, but may have no data then
+        if timestep_id is None:
+            station_id = dq.get_station_id(selected_buoy)
+            return empty_fig, f"Station {station_id} has no data at this time."
 
         # get spectrum for selected time_step
         df = dq.get_spectrum_for_timestep(timestep_id)

@@ -2,9 +2,10 @@
 ## NDBC 2D-spectral density data viewer, built from the first two directional Fourier harmonics.
 
 ## Features
-1. **Interactive selection** of buoy, timestamp, and frequency band
-2. **Frequency Spectrum Plot** allows interactive selection of frequency bands
-3. **Polar plot** of directional wave energy distribution
+1. **Pick a date and time** and the map shows the buoys with data then, where they were deployed
+2. **Interactive selection** of buoy and frequency band
+3. **Frequency Spectrum Plot** allows interactive selection of frequency bands
+4. **Polar plot** of directional wave energy distribution
 
 ## Running it
 Needs the Postgres database filled by [fetch_buoy_data](https://github.com/JakeMatthewC/fetch_buoy_data).
