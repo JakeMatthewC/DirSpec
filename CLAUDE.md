@@ -6,7 +6,8 @@ changing anything about directions, units or queries.
 
 ## Layout
 - `wave_viewer/dirspec.py`: entry point. Run it from inside `wave_viewer/`.
-- `callbacks/`: map, deployment, date and time selection, then the plots
+- `callbacks/`: date and time selection, buoys on the map, then the plots
+- `utils/time_match.py`: which record each buoy shows for a chosen time
 - `data/query.py`: all SQL
 - `components/`: map, sidebar and plot builders
 
@@ -25,9 +26,12 @@ cd wave_viewer && python dirspec.py   # needs the database
   CI fails if the copies differ. Use the same branch name in both repos so the two
   branches are compared with each other.
 - Directions are compass bearings waves come FROM. Do not convert them to math angles.
-- Pass `buoy_deployments.id` between callbacks, not `deployment_id`, which several
-  stations can share.
+- `deployment_id` is for display only: several stations can share one. Look deployments
+  up by `buoy_id` and time, or by `buoy_deployments.id`.
+- The user picks a time and the map shows only buoys with a spectrum within
+  `config.match_window` of it, at the position of their deployment then. Buoys report at
+  different minutes, so never match on the exact time, and show the record's own time.
 - Database sessions run in UTC so dates and time labels agree.
 - `data/activestations.xml` is not used by the app. It is the NDBC station list the
   pipeline expects in its `Config_Data` folder.
-- `components/map/map_fig.py` queries the database at import.
+- The layout is a function, so the date range is read from the database on each page load.

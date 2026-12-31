@@ -1,4 +1,5 @@
-from dash import dcc, html, Output, Input, State
+import pandas as pd
+from dash import html
 
 def build_sidebar(df_ts_param,station_id,station_name):
     sidebar_data = {
@@ -13,12 +14,17 @@ def build_sidebar(df_ts_param,station_id,station_name):
         "Calculated Wave Potential Power (kW/m)": f"{df_ts_param.loc[0,'p']:.2f}",
     }
 
+    timestamp = pd.to_datetime(df_ts_param.loc[0,"timestamp"], utc=True)
+    storm_name = df_ts_param.loc[0,"storm_name"]
+
     info_items = []
     for label, value in sidebar_data.items():
         val_str = "-" if value is None else f"{value:.2f}" if isinstance(value, (float, int)) else str(value)
         info_items.append(html.P(f"{label}: {val_str}"))
         sidebar_built = html.Div([
-        html.H4(f"Station {station_id}: {station_name}"), 
+        html.H4(f"Station {station_id}: {station_name}"),
+        html.P(f"Record: {timestamp:%Y-%m-%d %H:%M} UTC"),
+        *([html.P(f"Storm nearby: {storm_name}")] if storm_name else []),
         *info_items
         ])
     return sidebar_built
