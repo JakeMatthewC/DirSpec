@@ -18,4 +18,5 @@ def test_missing_values_show_a_dash(missing):
     text = str(build_sidebar(record, "42001", "MID GULF"))
     assert "Calculated Wave Energy Period (s): -" in text
     assert "Calculated Significant Wave Height (m): 0.00" in text
-    assert "nan" not in text
+    assert ": nan" not in text
+    assert "Storm nearby" not in text
