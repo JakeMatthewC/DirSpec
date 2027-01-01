@@ -7,6 +7,20 @@ import data.query as dq
 from components.map.map_fig import build_map
 from utils.time_match import nearest_per_buoy, time_options, times_in_day
 
+def buoy_options(stations, with_data):
+    """Dropdown options for every station. Those without data now are listed but disabled.
+
+    They stay in the list because Dash clears a dropdown whose value is not an option,
+    and the selected buoy has to survive a time without data.
+    """
+    return [{
+        "label": f"{row.station_id} {row.name_}" + (
+            "" if row.buoy_id in with_data else " (no data now)"),
+        "value": row.buoy_id,
+        "disabled": row.buoy_id not in with_data,
+    } for row in stations.rename(columns={"name": "name_"}).itertuples()]
+
+
 # The chain: date -> times that day -> buoys on the map -> record of the clicked buoy
 def register_map_callbacks(app):
 
@@ -37,32 +51,36 @@ def register_map_callbacks(app):
 
         return options, values[-1]
 
-    # callback for storing the clicked buoy. It is kept when the time changes, so the
-    # plots follow the same buoy through time.
+    # callback for choosing a buoy on the map. The dropdown holds the choice. It is kept
+    # when the time changes, so the plots follow the same buoy through time.
     @app.callback(
-        Output("stored-buoy", "data"),
+        Output("buoy-dropdown", "value"),
+        # cleared, so clicking the same buoy again later still counts as a click
+        Output("buoy-map", "clickData"),
         Input("buoy-map", "clickData"),
         prevent_initial_call = True
     )
-    def update_selected_buoy(clickData):
+    def select_clicked_buoy(clickData):
         if not clickData:
             raise PreventUpdate
 
-        return clickData["points"][0]["customdata"]
+        return clickData["points"][0]["customdata"], None
 
     # callback for showing the buoys that have data at the chosen time, and finding
     # the selected buoy's record
     @app.callback(
         Output("buoy-map", "figure"),
+        Output("buoy-dropdown", "options"),
         Output("stored-timestep", "data"),
         Output("map-status", "children"),
         Input("time-dropdown", "value"),
-        Input("stored-buoy", "data"),
+        Input("buoy-dropdown", "value"),
         prevent_initial_call = True
     )
     def update_map(time, selected_buoy):
+        stations = dq.get_buoys()
         if time is None:
-            return build_map(), None, "No buoys have data on this date."
+            return build_map(), buoy_options(stations, []), None, "No buoys have data on this date."
 
         time = pd.Timestamp(time)
         records = dq.get_records_between(time - c.match_window, time + c.match_window)
@@ -72,5 +90,6 @@ def register_map_callbacks(app):
         timestep_id = int(selected.iloc[0]) if len(selected) else None
 
         minutes = int(c.match_window.total_seconds() // 60)
-        status = f"Showing each buoy's closest record within {minutes} minutes."
-        return build_map(buoys, selected_buoy), timestep_id, status
+        status = f"Each buoy's closest record within {minutes} minutes"
+        options = buoy_options(stations, buoys["buoy_id"].tolist())
+        return build_map(buoys, selected_buoy), options, timestep_id, status

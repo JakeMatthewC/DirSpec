@@ -8,8 +8,11 @@ changing anything about directions, units or queries.
 - `wave_viewer/dirspec.py`: entry point. Run it from inside `wave_viewer/`.
 - `callbacks/`: date and time selection, buoys on the map, then the plots
 - `utils/time_match.py`: which record each buoy shows for a chosen time
+- `utils/training_values.py`: values calculated from the measured spectrum (spread, cos/sin,
+  Fourier coefficients). Calculated on the fly, never stored.
 - `data/query.py`: all SQL
-- `components/`: map, sidebar and plot builders
+- `components/`: map, sidebar, plot and training view builders. Chart colours are in
+  `components/style.py`, page styling in `assets/style.css`
 
 ## Commands
 ```
@@ -31,6 +34,10 @@ cd wave_viewer && python dirspec.py   # needs the database
 - The user picks a time and the map shows only buoys with a spectrum within
   `config.match_window` of it, at the position of their deployment then. Buoys report at
   different minutes, so never match on the exact time, and show the record's own time.
+- The buoy dropdown holds the selected buoy. Keep buoys without data in its list
+  (disabled), because Dash clears a value that is not an option.
+- Keep measured and calculated values visibly apart in the training view. Which of them to
+  train on is the owner's choice.
 - Database sessions run in UTC so dates and time labels agree.
 - `data/activestations.xml` is not used by the app. It is the NDBC station list the
   pipeline expects in its `Config_Data` folder.

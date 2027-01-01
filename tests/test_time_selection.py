@@ -12,6 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "wave_viewer"))
 import data.query as dq  # noqa: E402
+from callbacks.map_callbacks import buoy_options  # noqa: E402
 from utils.time_match import nearest_per_buoy, time_options, times_in_day  # noqa: E402
 
 
@@ -100,3 +101,9 @@ def test_only_times_with_data_are_offered():
 
 def test_date_picker_range():
     assert dq.get_data_range() == (utc("2024-01-01"), utc("2024-02-28"))
+
+
+def test_missing_buoys_stay_in_the_list():
+    # Dash clears the chosen buoy if it is not an option, and it should survive a gap
+    options = buoy_options(dq.get_buoys(), with_data=[1])
+    assert [(o["value"], o["disabled"]) for o in options] == [(1, False), (2, True)]

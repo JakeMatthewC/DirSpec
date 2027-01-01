@@ -3,9 +3,10 @@
 
 ## Features
 1. **Pick a date and time** and the map shows the buoys with data then, where they were deployed
-2. **Interactive selection** of buoy and frequency band
-3. **Frequency Spectrum Plot** allows interactive selection of frequency bands
-4. **Polar plot** of directional wave energy distribution
+2. **Sidebar** with everything stored about the chosen record: waves, sea state, weather, tide, nearby storms and deployment
+3. **Spectrum plot** of energy, direction and `r₁, r₂`. Click a frequency to select it; until then the energy peak is shown
+4. **Polar plot** of the directional distribution at that frequency, with `α₁` and `α₂` marked
+5. **Training values** view: directional spread and other values calculated from the measured ones, as charts, a table and a CSV file
 
 ## Running it
 Needs the Postgres database filled by [fetch_buoy_data](https://github.com/JakeMatthewC/fetch_buoy_data).

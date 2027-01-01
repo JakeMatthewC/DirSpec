@@ -1,11 +1,15 @@
+"""The page: a bar of controls on top, one of two views below it, the sidebar at the right.
+
+Colours, sizes and spacing are in assets/style.css, which Dash loads by itself.
+"""
 import pandas as pd
 from dash import dcc, html
 
 import data.query as dq
-
-# components
-from components.empty_figs import empty_fig, empty_fig_spec
+from components.empty_figs import empty_fig
 from components.map.map_fig import build_map
+
+NO_TOOLBAR = {"displayModeBar": False}
 
 
 def date_picker():
@@ -23,72 +27,76 @@ def date_picker():
     )
 
 
+def header():
+    return html.Header([
+        html.H1("DirSpec"),
+        html.Div([html.Label("Date (UTC)"), date_picker()], className="control"),
+        html.Div([
+            html.Label("Time (UTC)"),
+            dcc.Dropdown(id="time-dropdown", placeholder="Select time", clearable=False,
+                         searchable=False),
+        ], className="control time"),
+        html.Div([
+            html.Label("Buoy"),
+            dcc.Dropdown(id="buoy-dropdown", placeholder="Select buoy", clearable=False),
+        ], className="control buoy"),
+        dcc.RadioItems(
+            id="view", className="switch", value="map", inline=True,
+            options=[{"label": "Map and spectrum", "value": "map"},
+                     {"label": "Training values", "value": "training"}],
+        ),
+    ])
+
+
+def map_view():
+    return html.Div(id="map-view", children=[
+        html.Div(className="card map", children=[
+            dcc.Graph(id="buoy-map", figure=build_map(), config=NO_TOOLBAR, responsive=True),
+            html.Div(id="map-status"),
+        ]),
+        html.Div(className="card", children=[
+            html.Div("Click a frequency to see its directions", className="card-heading"),
+            dcc.Graph(id="spectrum-plot", figure=empty_fig(""), config=NO_TOOLBAR,
+                      responsive=True),
+        ]),
+        html.Div(className="card", children=[
+            html.Div(className="card-heading", children=[
+                html.Span(id="polar-heading"),
+                html.Button("Go to peak", id="follow-peak"),
+            ]),
+            dcc.Graph(id="polar-plot", figure=empty_fig(""), config=NO_TOOLBAR,
+                      responsive=True),
+        ]),
+    ])
+
+
+def training_view():
+    return html.Div(id="training-view", hidden=True, children=[
+        html.Div(id="training-summary", className="tiles"),
+        html.Div(className="card", children=[
+            html.Div("Calculated from the measured values at each frequency. Faded points have "
+                     "under 1% of the peak energy, so their direction is mostly noise.",
+                     className="card-heading"),
+            dcc.Graph(id="training-plot", figure=empty_fig(""), config=NO_TOOLBAR,
+                      responsive=True, style={"height": "540px"}),
+        ]),
+        html.Div(className="card", children=[
+            html.Div(className="card-heading", children=[
+                html.Span("All values by frequency"),
+                html.Button("Download CSV", id="download-csv", disabled=True),
+            ]),
+            html.Div(id="training-table"),
+        ]),
+        dcc.Download(id="csv-file"),
+    ])
+
+
 # A function, so Dash calls it on each page load and newly loaded data shows up on refresh
 def layout():
-    return html.Div(style={"height": "95vh", "display": "flex", "flexDirection": "column", "margin": "0px", "padding": "0px"}, children=[
-
-        # Top: Map + sidebar section
-        html.Div(style={"flex": "2", "display": "flex"}, children=[
-            # Map
-            html.Div(style={"flex": "3", 
-                            "minHeight": "0px", 
-                            "minWidth": "0px", 
-                            "height": "100%", 
-                            "width": "100%", 
-                            "margin": "0", 
-                            "padding": "0"}, children=[
-                #html.H2("Wave Buoy Map", style={"margin": "10px"}),
-                dcc.Graph(id="buoy-map", figure=build_map(), style={"height": "100%", "width": "100%"}, config={"displayModeBar": False}),
-                dcc.Store(id="stored-buoy"),
-                dcc.Store(id="stored-timestep"),
-                dcc.Store(id="stored-freq")
-        ]),
-
-            # Sidebar
-            html.Div(id="station-sidebar", style={
-                "flex": "1",
-                "padding": "10px",
-                "borderLeft": "1px solid #ccc",
-                "backgroundColor": "#f9f9f9",
-                "overflowY": "auto",
-                "height": "100%",
-                "display": "flex",
-                "flexDirection": "column"
-            }, children=[
-                # top section for timestep selection
-                html.Div([
-                    html.Label("Date and time (UTC):"),
-                    date_picker(),
-
-                    dcc.Dropdown(
-                        id="time-dropdown",
-                        placeholder="Select time",
-                        clearable=False,
-                        searchable=False
-                    ),
-                    html.Div(id="map-status", style={"color": "gray", "fontSize": "0.9em"}),
-                ]),
-                # bottom for station stats
-                html.Div(id="station-stats", children=[
-                    #html.H4("Station Info"),
-                    html.Div(id="station-info", children="Click a buoy to view details.")
-                ])
-            ])
-        ]),
-
-        # Bottom: Docked spectral + polar plots
-        html.Div(style={
-            "flex": "1",
-            "borderTop": "1px solid #ccc",
-            "backgroundColor": "#f9f9f9",
-            "minHeight": "0",
-            "height": "100%",
-            "margin": "0",
-            "padding": "0"
-        }, children=[       
-            html.Div(style={"display": "flex", "justifyContent": "space-between", "height": "100%"}, children=[
-                dcc.Graph(id="spectrum-plot", style={"flex": "3", "height": "100%"}, figure=empty_fig),
-                dcc.Graph(id="polar-plot", style={"flex": "1", "height": "100%", "borderLeft": "1px solid #ccc", "marginRight": "20px"}, figure=empty_fig_spec)
-            ])
-        ])
+    return html.Div(id="page", children=[
+        dcc.Store(id="stored-timestep"),
+        dcc.Store(id="stored-freq"),
+        header(),
+        html.Main([map_view(), training_view()]),
+        html.Aside(html.Div(id="station-info")),
     ])

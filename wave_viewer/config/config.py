@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
 
-directional_pnts_deg = np.arange(0,360,5)
+# 1 degree, because a narrow swell is only a few degrees wide
+directional_pnts_deg = np.arange(0,360)
 
 # spacing of the selectable times
 time_step = pd.Timedelta(minutes=30)
