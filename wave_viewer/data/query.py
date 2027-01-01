@@ -5,15 +5,14 @@ CONN_STR = "postgresql+psycopg2://Jacob:@localhost:5432/postgres"
 # UTC sessions, so DATE(timestamp) and the time labels agree on the day
 engine = create_engine(CONN_STR, connect_args={"options": "-c timezone=UTC"})
 
-def get_station_id(buoy_id):
+# every station, for the buoy dropdown
+def get_buoys():
     with engine.connect() as conn:
-        df = pd.read_sql(text("""
-            SELECT
-                station_id
-            FROM dirspec.buoys b
-            WHERE b.id = :buoy_id
-        """), conn, params={"buoy_id": buoy_id})
-        return df.iloc[0]["station_id"]
+        return pd.read_sql("""
+            SELECT id AS buoy_id, station_id, name
+            FROM dirspec.buoys
+            ORDER BY station_id
+        """, conn)
 
 # first and last time covered by any deployment, for the date picker
 def get_data_range():
@@ -72,6 +71,7 @@ def get_spectrum_for_timestep(timestep_id):
             SELECT 
                 frequency, 
                 energy_density, 
+                bandwidth,
                 alpha1, 
                 alpha2, 
                 r1, 
@@ -80,70 +80,61 @@ def get_spectrum_for_timestep(timestep_id):
             WHERE time_step_id = :timestep_id
             ORDER BY frequency
         """), conn, params={"timestep_id": timestep_id})
-        return df
+        # a column with no values at all arrives as None, which numpy cannot calculate with
+        return df.astype(float)
 
-def get_param_for_timestep(timestep_id):
+def get_record(timestep_id):
+    """Everything stored about one record, with its station and deployment, as a Series."""
     with engine.connect() as conn:
-        df_ts_param = pd.read_sql(text("""
-            SELECT 
-                timestamp,
-                storm_name,
-                wdir, 
-                wspd, 
-                gst, 
-                wvht, 
-                dpd, 
-                apd, 
-                mwd, 
-                pres, 
-                atmp, 
-                wtmp, 
-                dewp, 
-                vis, 
-                ptdy, 
-                tide, 
-                hm0, 
-                te, 
-                p
-            FROM dirspec.time_steps
-            WHERE id = :timestep_id
+        # Deployments of a station can overlap. The newest is used, as on the map.
+        df = pd.read_sql(text("""
+            SELECT
+                ts.timestamp, ts.source, ts.met_source,
+                ts.wvht, ts.dpd, ts.apd, ts.mwd,
+                ts.hm0, ts.te, ts.p,
+                ts.dir_concentration_r, ts.sea_swell_sep_deg, ts.modality_boot,
+                ts.wdir, ts.wspd, ts.gst, ts.pres, ts.ptdy,
+                ts.atmp, ts.wtmp, ts.dewp, ts.vis,
+                ts.tide, ts.tide_source, ts.enso_mei,
+                b.station_id, b.name, b.project,
+                bd.deployment_id, bd.start_time, bd.end_time,
+                bd.lat, bd.lon, bd.depth
+            FROM dirspec.time_steps ts
+            JOIN dirspec.buoys b
+                ON b.id = ts.buoy_id
+            LEFT JOIN dirspec.buoy_deployments bd
+                ON bd.buoy_id = ts.buoy_id
+                AND ts.timestamp BETWEEN bd.start_time AND bd.end_time
+            WHERE ts.id = :timestep_id
+            ORDER BY bd.start_time DESC
+            LIMIT 1
         """), conn, params={"timestep_id": timestep_id})
-        return df_ts_param
 
-def get_station_name(buoy_id):
+    for col in ("timestamp", "start_time", "end_time"):
+        df[col] = pd.to_datetime(df[col], utc=True)
+    return df.iloc[0]
+
+def get_storms(timestep_id):
+    """The storms in range of a record, closest first. Empty for most records.
+
+    heading is the direction the storm moves TOWARD, unlike every wave and wind direction.
+    """
     with engine.connect() as conn:
-        station_name = pd.read_sql(text("""
-            SELECT 
-                b.name
-            FROM dirspec.buoys b
-            WHERE b.id = :buoy_id
-        """), conn, params={"buoy_id": buoy_id})
-        return station_name.iloc[0]['name']
-
-# get_spectral_data() removed: dirspec.spectra_directional no longer exists.
-# D(theta) is reconstructed from get_spectral_parameters() on demand.
-
-def get_spectral_parameters(timestep_id, freq_bin):
-    with engine.connect() as conn:
-        df = pd.read_sql(
-            text("""
-                SELECT
-                    frequency,
-                    alpha1,
-                    alpha2,
-                    r1,
-                    r2,
-                    energy_density
-                FROM dirspec.spectra_parameters
-                WHERE time_step_id = :ts
-                AND ABS(frequency - :f) < 0.000001
-                LIMIT 1
-            """),
-            conn,
-            params={
-                "ts": timestep_id,
-                "f": float(freq_bin)
-            }
-        )
-
-    return df
+        return pd.read_sql(text("""
+            SELECT
+                s.storm_name,
+                m.storm_distance_km,
+                t.storm_type,
+                t.wind_speed,
+                t.pressure,
+                t.heading,
+                t.speed
+            FROM storms.storm_matches m
+            JOIN storms.storms s
+                ON s.hurdat_storm_id = m.hurdat_storm_id
+            LEFT JOIN storms.storm_tracks t
+                ON t.hurdat_storm_id = m.hurdat_storm_id
+                AND t.timestamp = m.storm_track_time
+            WHERE m.time_step_id = :timestep_id
+            ORDER BY m.storm_distance_km
+        """), conn, params={"timestep_id": timestep_id})
