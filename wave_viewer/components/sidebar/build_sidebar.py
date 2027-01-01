@@ -1,7 +1,7 @@
 import pandas as pd
 from dash import html
 
-from utils.format import bearing, number, text
+from utils.format import MISSING, bearing, number, text
 
 SOURCES = {"noaa-year": "NOAA yearly file", "noaa-rt": "NOAA realtime", "cdip": "CDIP"}
 STORM_TYPES = {
@@ -57,6 +57,11 @@ def build_sidebar(record, storms):
     r = record
     era5 = r["met_source"] == "ERA5"
     depth = number(r["depth"], 0, " m")
+    # almost no record has these, so a row only appears when there is a value
+    rarely_reported = [(label, value) for label, value in (
+        ("Pressure change, 3 h", number(r["ptdy"], 1, " hPa")),
+        ("Visibility", number(r["vis"], 1, " mi or nmi")),
+    ) if value != MISSING]
     has_position = pd.notna(r["lat"]) and pd.notna(r["lon"])
 
     return html.Div([
@@ -88,11 +93,10 @@ def build_sidebar(record, storms):
             ("Wind speed", number(r["wspd"], 1, " m/s")),
             ("Gust", number(r["gst"], 1, " m/s")),
             ("Pressure", number(r["pres"], 1, " hPa")),
-            ("Pressure change, 3 h", number(r["ptdy"], 1, " hPa")),
             ("Air temperature", number(r["atmp"], 1, " °C")),
             ("Water temperature", number(r["wtmp"], 1, " °C")),
             ("Dew point", number(r["dewp"], 1, " °C")),
-            ("Visibility", number(r["vis"], 1, " mi or nmi")),
+            *rarely_reported,
         ], note="Wind, pressure and air temperature are from the ERA5 model, not measured "
                 "at the buoy." if era5 else None),
         _section("Tide and climate", [

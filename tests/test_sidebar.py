@@ -51,3 +51,9 @@ def test_every_storm_in_range_is_shown():
     assert text.index("Storm nearby: IAN") < text.index("Storm nearby: JULIA")
     assert "100 kt (51 m/s)" in text and "Hurricane" in text
     assert "nan" not in text
+
+
+def test_rarely_reported_values_only_appear_when_present():
+    assert "Visibility" not in str(build_sidebar(record(), NO_STORMS))
+    assert "Dt('Pressure change, 3 h'), Dd('-1.2 hPa')" in str(
+        build_sidebar(record(ptdy=-1.2), NO_STORMS))
